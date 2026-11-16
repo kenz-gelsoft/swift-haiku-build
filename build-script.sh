@@ -11,7 +11,7 @@
         -DLLVM_ENABLE_THREADS=ON,\
         -DCMAKE_C_FLAGS=-fPIC,\
         -DCMAKE_CXX_FLAGS=-fPIC,\
-        -DCMAKE_SHARED_LINKER_FLAGS='-lnetwork',\
+        -DCMAKE_SHARED_LINKER_FLAGS='-lnetwork -Wl,--undefined-version',\
         -DCMAKE_EXE_LINKER_FLAGS='-lnetwork'" \
     --extra-cmake-options="\
         -DSWIFT_ENABLE_DISPATCH=OFF,\
