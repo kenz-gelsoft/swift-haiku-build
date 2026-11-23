@@ -74,4 +74,4 @@ else
 fi
 patch -p1 < ../$patch_folder/swift-haiku-llvm.patch
 cd ..
-./build-script.sh -j$(sysinfo -cpu | grep -c -F 'CPU #')
+./build-script.sh -j2 #-j$(sysinfo -cpu | grep -c -F 'CPU #')

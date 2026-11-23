@@ -1,4 +1,4 @@
-./swift/utils/build-script \
+python3.12 ./swift/utils/build-script \
     -R \
     --bootstrapping=off \
     --llvm-targets-to-build=X86 \
@@ -17,10 +17,12 @@
         -DSWIFT_ENABLE_DISPATCH=OFF,\
         -DSWIFT_BUILD_SOURCEKIT=OFF,\
         -DSWIFT_ENABLE_EXPERIMENTAL_CONCURRENCY=OFF,\
+        -DSWIFT_ENABLE_EXPERIMENTAL_CXX_INTEROP=ON,\
         -DSWIFT_IMPLICIT_CONCURRENCY_IMPORT=OFF,\
         -DSWIFT_ENABLE_EXPERIMENTAL_DISTRIBUTED=OFF,\
         -DSWIFT_ENABLE_EXPERIMENTAL_DIFFERENTIABLE_PROGRAMMING=OFF,\
         -DSWIFT_ENABLE_EXPERIMENTAL_OBSERVATION=OFF,\
+        -DSWIFT_SDK_HAIKU_CXX_OVERLAY_SWIFT_COMPILE_FLAGS=,\
         -DSWIFT_USE_LINKER=lld,\
         -DLLVM_USE_LINKER=lld" \
     --stdlib-deployment-targets=haiku-x86_64 $@
