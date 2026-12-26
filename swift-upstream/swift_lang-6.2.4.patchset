@@ -1,7 +1,7 @@
 From 6a2ea2a7b61d5e1b809eaae70d0431560653f765 Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Sat, 28 Nov 2026 01:14:09 +0900
-Subject: [PATCH 1/6] swift: Add support patches for Haiku for swift 5.9
+Subject: [PATCH 01/10] swift: Add support patches for Haiku for swift 5.9
 
 Co-authored-by: Calvin Hill <calvin@hakobaito.co.uk>
 ---
@@ -595,7 +595,7 @@ index 855072cd64d..8168f808a6b 100644
 From fb71ea27b320015aed311fcdeca8b7089cdf0001 Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Sat, 28 Nov 2026 01:38:16 +0900
-Subject: [PATCH 2/6] Add patch to compile Swift 5.10+ with 5.9.2 haikuport
+Subject: [PATCH 02/10] Add patch to compile Swift 5.10+ with 5.9.2 haikuport
  swiftc
 
 - Fix ClangImporter to use libstdc++ for Haiku and make it to build CxxStdlib.swiftmodule
@@ -759,7 +759,7 @@ index c8a4b2e1def..37568abab4f 100644
 From 0fda28faf07d2132ceba735068fb22e7c35903d1 Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Fri, 11 Dec 2026 03:35:47 +0900
-Subject: [PATCH 3/6] Patches for 6.2.4
+Subject: [PATCH 03/10] Patches for 6.2.4
 
 ---
  lib/AST/PlatformKind.cpp                  | 3 +++
@@ -923,7 +923,7 @@ index 3959c1d4fa4..05e5d063fb6 100644
 From fa6ff3972931c145bd1a1da8ba674b16b5ba5817 Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Sun, 20 Dec 2026 09:20:37 +0900
-Subject: [PATCH 4/6] Fix _Concurrency implicit import
+Subject: [PATCH 04/10] Fix _Concurrency implicit import
 
 ---
  cmake/modules/SwiftUtils.cmake                |  7 +++---
@@ -1051,7 +1051,7 @@ index 00000000000..03afb1323aa
 From b63cc664d2f5b5bcdcdd77e612fbea4992aa4ad1 Mon Sep 17 00:00:00 2001
 From: Erik Eckstein <eeckstein@apple.com>
 Date: Thu, 18 Dec 2025 10:02:05 +0100
-Subject: [PATCH 5/6] LoadableByAddress: handle the `unchecked_bitwise_cast`
+Subject: [PATCH 05/10] LoadableByAddress: handle the `unchecked_bitwise_cast`
  instruction
 
 Fixes a compiler crash in LoadableByAddress.
@@ -1089,7 +1089,7 @@ index f37f17f1b8f..ce1312d5e2d 100644
 From 1e369727710363a1acf8a214b417618240a2ec0c Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Thu, 24 Dec 2026 05:58:20 +0900
-Subject: [PATCH 6/6] Fix POSIXErrorCode to build swift-foundation
+Subject: [PATCH 06/10] Fix POSIXErrorCode to build swift-foundation
 
 ---
  stdlib/public/Platform/POSIXError.swift | 158 +++++++++++++-----------
@@ -1265,6 +1265,287 @@ index d1ff32d7bf0..2c103a5e291 100644
  }
  
  #endif
+-- 
+2.56.1
+
+
+From 6dd0b3bd66173743c222fedba1065b9510919944 Mon Sep 17 00:00:00 2001
+From: 3405691582 <dsk@google.com>
+Date: Sat, 21 Jun 2025 10:24:55 -0400
+Subject: [PATCH 07/10] Use libpthread primitives for OpenBSD mutexes.
+
+There has been some discussion as to whether this is the right approach,
+centered around internal pointers in the underlying mutex structure.
+After much thought, let's commit this for now. The argument:
+
+* While it is true that OpenBSD has futex(2) and in fact is used in
+  the underlying implementations in Dispatch. I'm not confident right now
+  creating robust locking primitives by hand from futexes.
+  It would be ideal to just delegate all of this to Dispatch, but
+  Dispatch doesn't expose a ready-use API for mutexes. Cobbling one
+  together might be possible, but that would take some time and finesse.
+
+* While recent versions of C and C++ have language support for mutexes,
+  they are implemented in many cases by libpthread anyway, so there
+  is nothing inherently gained right now by not using the pthread API
+  other than portability.
+
+* While the concern for internal pointers for the pthread API is
+  important, the OpenBSD is mitigated by the fact that pthread_mutex_t is
+  pointer-valued on the platform. The concern that this might not always
+  be the case is mitigated by the fact that this commit does not attempt
+  to use the pthread implementation as a catch-all for all platforms.
+
+* The alternative is to use MutexUnavailable, but given Foundation has
+  some dependencies on Mutex, this may cause problems elsewhere
+  throughout the port.
+---
+ stdlib/public/Synchronization/CMakeLists.txt  | 11 ++++
+ .../Synchronization/Mutex/OpenBSDImpl.swift   | 58 +++++++++++++++++++
+ 2 files changed, 69 insertions(+)
+ create mode 100644 stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
+
+diff --git a/stdlib/public/Synchronization/CMakeLists.txt b/stdlib/public/Synchronization/CMakeLists.txt
+index 90c1e3dfb7a..bc2dfd49e88 100644
+--- a/stdlib/public/Synchronization/CMakeLists.txt
++++ b/stdlib/public/Synchronization/CMakeLists.txt
+@@ -79,6 +79,13 @@ set(SWIFT_SYNCHRONIZATION_WINDOWS_SOURCES
+   Mutex/WindowsImpl.swift
+ )
+ 
++# OpenBSD sources
++
++set(SWIFT_SYNCHRONIZATION_OPENBSD_SOURCES
++  Mutex/Mutex.swift
++  Mutex/OpenBSDImpl.swift
++)
++
+ set(SWIFT_SYNCHRNOIZATION_SWIFT_FLAGS
+   ${SWIFT_STANDARD_LIBRARY_SWIFT_FLAGS}
+   "-enable-builtin-module"
+@@ -112,6 +119,8 @@ add_swift_target_library(swiftSynchronization ${SWIFT_STDLIB_LIBRARY_BUILD_TYPES
+     ${SWIFT_SYNCHRONIZATION_WASM_SOURCES}
+   SWIFT_SOURCES_DEPENDS_WINDOWS
+     ${SWIFT_SYNCHRONIZATION_WINDOWS_SOURCES}
++  SWIFT_SOURCES_DEPENDS_OPENBSD
++    ${SWIFT_SYNCHRONIZATION_OPENBSD_SOURCES}
+   SWIFT_SOURCES_DEPENDS_FREESTANDING
+     Mutex/MutexUnavailable.swift
+ 
+@@ -135,6 +144,8 @@ add_swift_target_library(swiftSynchronization ${SWIFT_STDLIB_LIBRARY_BUILD_TYPES
+     Android
+   SWIFT_MODULE_DEPENDS_WINDOWS
+     WinSDK
++  SWIFT_MODULE_DEPENDS_OPENBSD
++    Glibc
+ 
+   SWIFT_COMPILE_FLAGS
+     ${SWIFT_SYNCHRNOIZATION_SWIFT_FLAGS}
+diff --git a/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift b/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
+new file mode 100644
+index 00000000000..ad4de24cf28
+--- /dev/null
++++ b/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
+@@ -0,0 +1,58 @@
++//===----------------------------------------------------------------------===//
++//
++// This source file is part of the Swift Atomics open source project
++//
++// Copyright (c) 2024 Apple Inc. and the Swift project authors
++// Licensed under Apache License v2.0 with Runtime Library Exception
++//
++// See https://swift.org/LICENSE.txt for license information
++// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
++//
++//===----------------------------------------------------------------------===//
++
++import Glibc
++
++@available(SwiftStdlib 6.0, *)
++@frozen
++@_staticExclusiveOnly
++public struct _MutexHandle: ~Copyable {
++  @usableFromInline
++  let value: _Cell<pthread_mutex_t?>
++
++  @available(SwiftStdlib 6.0, *)
++  @_alwaysEmitIntoClient
++  @_transparent
++  public init() {
++    var mx = pthread_mutex_t(bitPattern: 0)
++    pthread_mutex_init(&mx, nil)
++    value = _Cell(mx)
++  }
++
++  @available(SwiftStdlib 6.0, *)
++  @_alwaysEmitIntoClient
++  @_transparent
++  internal borrowing func _lock() {
++    pthread_mutex_lock(value._address)
++  }
++
++  @available(SwiftStdlib 6.0, *)
++  @_alwaysEmitIntoClient
++  @_transparent
++  internal borrowing func _tryLock() -> Bool {
++    pthread_mutex_trylock(value._address) != 0
++  }
++
++  @available(SwiftStdlib 6.0, *)
++  @_alwaysEmitIntoClient
++  @_transparent
++  internal borrowing func _unlock() {
++    pthread_mutex_unlock(value._address)
++  }
++
++  @available(SwiftStdlib 6.0, *)
++  @_alwaysEmitIntoClient
++  @_transparent
++  deinit {
++    pthread_mutex_destroy(value._address)
++  }
++}
+-- 
+2.56.1
+
+
+From 1f19454bd6af4a53e16c3fcc207421af0e8c6b77 Mon Sep 17 00:00:00 2001
+From: Valeriy Van <github@w7software.com>
+Date: Tue, 28 Oct 2025 20:20:47 +0100
+Subject: [PATCH 08/10] Fix bug in internal func _tryLock in OpenBSDImpl.swift
+ (#84619)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+`pthread_mutex_trylock` return `0` on success.
+
+```
+NAME
+     pthread_mutex_trylock – attempt to lock a mutex without blocking
+
+SYNOPSIS
+     #include <pthread.h>
+
+     int
+     pthread_mutex_trylock(pthread_mutex_t *mutex);
+
+DESCRIPTION
+     The pthread_mutex_trylock() function locks mutex.  If the mutex is already locked,
+     pthread_mutex_trylock() will not block waiting for the mutex, but will return an error
+     condition.
+
+RETURN VALUES
+     If successful, pthread_mutex_trylock() will return zero, otherwise an error number will
+     be returned to indicate the error.
+
+ERRORS
+     The pthread_mutex_trylock() function will fail if:
+
+     [EINVAL]           The value specified by mutex is invalid.
+
+     [EBUSY]            Mutex is already locked.
+```
+---
+ stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift b/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
+index ad4de24cf28..f37e373508f 100644
+--- a/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
++++ b/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
+@@ -39,7 +39,7 @@ public struct _MutexHandle: ~Copyable {
+   @_alwaysEmitIntoClient
+   @_transparent
+   internal borrowing func _tryLock() -> Bool {
+-    pthread_mutex_trylock(value._address) != 0
++    pthread_mutex_trylock(value._address) == 0
+   }
+ 
+   @available(SwiftStdlib 6.0, *)
+-- 
+2.56.1
+
+
+From 2424b39e52b6e1782f646256c855435e1b29aa12 Mon Sep 17 00:00:00 2001
+From: KENZ <KENZ.gelsoft@gmail.com>
+Date: Sat, 26 Dec 2026 14:11:32 +0900
+Subject: [PATCH 09/10] workaround: optimization bug for Haiku port
+
+---
+ lib/SILOptimizer/Transforms/TempRValueElimination.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/lib/SILOptimizer/Transforms/TempRValueElimination.cpp b/lib/SILOptimizer/Transforms/TempRValueElimination.cpp
+index 33817d73150..3dac4a9f625 100644
+--- a/lib/SILOptimizer/Transforms/TempRValueElimination.cpp
++++ b/lib/SILOptimizer/Transforms/TempRValueElimination.cpp
+@@ -535,6 +535,10 @@ void TempRValueOptPass::tryOptimizeCopyIntoTemp(CopyAddrInst *copyInst) {
+   bool isOSSA = copyInst->getFunction()->hasOwnership();
+   
+   SILValue copySrc = copyInst->getSrc();
++#ifdef __HAIKU__
++  if (tempObj == copySrc)
++    return;
++#endif
+   assert(tempObj != copySrc && "can't initialize temporary with itself");
+ 
+   // If the source of the copyInst is taken, it must be deinitialized (via
+-- 
+2.56.1
+
+
+From b54d1acc96618898d96e547558e76c832f56b85a Mon Sep 17 00:00:00 2001
+From: KENZ <KENZ.gelsoft@gmail.com>
+Date: Sat, 26 Dec 2026 14:12:08 +0900
+Subject: [PATCH 10/10] Add Synchronization/Mutex for Haiku
+
+---
+ stdlib/public/Synchronization/CMakeLists.txt          | 2 ++
+ stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift | 9 +++++++++
+ 2 files changed, 11 insertions(+)
+
+diff --git a/stdlib/public/Synchronization/CMakeLists.txt b/stdlib/public/Synchronization/CMakeLists.txt
+index bc2dfd49e88..5d4f460cbf3 100644
+--- a/stdlib/public/Synchronization/CMakeLists.txt
++++ b/stdlib/public/Synchronization/CMakeLists.txt
+@@ -121,6 +121,8 @@ add_swift_target_library(swiftSynchronization ${SWIFT_STDLIB_LIBRARY_BUILD_TYPES
+     ${SWIFT_SYNCHRONIZATION_WINDOWS_SOURCES}
+   SWIFT_SOURCES_DEPENDS_OPENBSD
+     ${SWIFT_SYNCHRONIZATION_OPENBSD_SOURCES}
++  SWIFT_SOURCES_DEPENDS_HAIKU
++    ${SWIFT_SYNCHRONIZATION_OPENBSD_SOURCES}
+   SWIFT_SOURCES_DEPENDS_FREESTANDING
+     Mutex/MutexUnavailable.swift
+ 
+diff --git a/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift b/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
+index f37e373508f..b2515d32523 100644
+--- a/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
++++ b/stdlib/public/Synchronization/Mutex/OpenBSDImpl.swift
+@@ -16,14 +16,23 @@ import Glibc
+ @frozen
+ @_staticExclusiveOnly
+ public struct _MutexHandle: ~Copyable {
++#if os(Haiku)
++  @usableFromInline
++  let value: _Cell<pthread_mutex_t>
++#else
+   @usableFromInline
+   let value: _Cell<pthread_mutex_t?>
++#endif
+ 
+   @available(SwiftStdlib 6.0, *)
+   @_alwaysEmitIntoClient
+   @_transparent
+   public init() {
++#if os(Haiku)
++    var mx = pthread_mutex_t()
++#else
+     var mx = pthread_mutex_t(bitPattern: 0)
++#endif
+     pthread_mutex_init(&mx, nil)
+     value = _Cell(mx)
+   }
 -- 
 2.56.1
 

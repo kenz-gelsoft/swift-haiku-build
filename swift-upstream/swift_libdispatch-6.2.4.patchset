@@ -1,7 +1,7 @@
 From 6569e9084e7089d8216f7eff83d159e0a343ab24 Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Tue, 8 Dec 2026 21:26:26 +0900
-Subject: [PATCH 1/5] Copy event_poll.c from event_epoll.c as a base
+Subject: [PATCH 1/6] Copy event_poll.c from event_epoll.c as a base
 
 ---
  src/event/event_poll.c | 726 +++++++++++++++++++++++++++++++++++++++++
@@ -741,13 +741,13 @@ index 0000000..f31d13e
 +
 +#endif // DISPATCH_EVENT_BACKEND_EPOLL
 -- 
-2.56.0
+2.56.1
 
 
 From 93c82afc1f7bae40579692c440248dcd827de9c1 Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Tue, 8 Dec 2026 21:29:28 +0900
-Subject: [PATCH 2/5] Add poll backend for Haiku libdispatch event
+Subject: [PATCH 2/6] Add poll backend for Haiku libdispatch event
 
 ---
  src/CMakeLists.txt       | 1 +
@@ -795,13 +795,13 @@ index 4f4b6e5..655a8f3 100644
  #else
  #	error unsupported event loop
 -- 
-2.56.0
+2.56.1
 
 
 From d2fb91ca1b53e1629e6c0dc079b6e5f4a0eab22a Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Wed, 9 Dec 2026 03:23:27 +0900
-Subject: [PATCH 3/5] Make event_poll.c compile temporarily by stubbing out
+Subject: [PATCH 3/6] Make event_poll.c compile temporarily by stubbing out
 
 ---
  src/event/event_poll.c | 62 ++++++++++++++++++++++++++++++++++++++++--
@@ -1129,13 +1129,13 @@ index f31d13e..b544572 100644
 -#endif // DISPATCH_EVENT_BACKEND_EPOLL
 +#endif // DISPATCH_EVENT_BACKEND_POLL
 -- 
-2.56.0
+2.56.1
 
 
 From 51c78e1cba43213c735828e6caedf6c02a3c7917 Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Fri, 11 Dec 2026 03:08:22 +0900
-Subject: [PATCH 4/5] Port _dispatch_wait_on_address with snooze() poll loop
+Subject: [PATCH 4/6] Port _dispatch_wait_on_address with snooze() poll loop
 
 ---
  src/shims/lock.c | 38 +++++++++++++++++++++++++++++++++++++-
@@ -1236,13 +1236,13 @@ index 6bf825a..a31a291 100644
  #  error define _dispatch_lock encoding scheme for your platform here
  #endif
 -- 
-2.56.0
+2.56.1
 
 
 From e4863d0b0fb85b1cef748e563a44ef19ca2e8da5 Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Fri, 11 Dec 2026 03:09:30 +0900
-Subject: [PATCH 5/5] Other trivial changes to port libdispatch to Haiku
+Subject: [PATCH 5/6] Other trivial changes to port libdispatch to Haiku
 
 ---
  src/init.c              |  4 ++--
@@ -1472,5 +1472,59 @@ index 6e65567..44836ce 100644
  #define OSSwapBigToHostInt16 be16toh
  #define OSSwapHostToLittleInt16 htole16
 -- 
-2.56.0
+2.56.1
+
+
+From c6baa0e1e5d37cf65928aab7465015a7678dac33 Mon Sep 17 00:00:00 2001
+From: KENZ <KENZ.gelsoft@gmail.com>
+Date: Sat, 26 Dec 2026 14:16:08 +0900
+Subject: [PATCH 6/6] Additional patch for 6.2.4 Haiku port
+
+---
+ dispatch/dispatch.h     | 9 ++++++++-
+ src/shims/getprogname.h | 2 +-
+ 2 files changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/dispatch/dispatch.h b/dispatch/dispatch.h
+index ef65e38..67f3fa1 100644
+--- a/dispatch/dispatch.h
++++ b/dispatch/dispatch.h
+@@ -46,7 +46,7 @@
+ #include <time.h>
+ #endif
+ 
+-#if (defined(__linux__) || defined(__FreeBSD__)) && defined(__has_feature)
++#if (defined(__linux__) || defined(__FreeBSD__) || defined(__HAIKU__)) && defined(__has_feature)
+ #if __has_feature(modules)
+ #if !defined(__arm__)
+ #include <stdio.h> // for off_t (to match Glibc.modulemap)
+@@ -61,6 +61,13 @@
+ #define __DISPATCH_INDIRECT__
+ #endif
+ 
++#if defined(__HAIKU__) && defined(__cplusplus)
++#undef  __BEGIN_DECLS
++#define __BEGIN_DECLS extern "C" {
++#undef  __END_DECLS
++#define __END_DECLS   }
++#endif
++
+ #include <os/object.h>
+ #include <dispatch/base.h>
+ #include <dispatch/time.h>
+diff --git a/src/shims/getprogname.h b/src/shims/getprogname.h
+index a768eed..2ffb12e 100644
+--- a/src/shims/getprogname.h
++++ b/src/shims/getprogname.h
+@@ -30,7 +30,7 @@
+ extern const char *__progname;
+ #endif /* __ANDROID */
+ 
+-#if defined(_WIN32)
++#if defined(_WIN32) || defined(__HAIKU__)
+ const char *getprogname(void);
+ #else
+ 
+-- 
+2.56.1
 
