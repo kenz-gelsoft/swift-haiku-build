@@ -1,7 +1,7 @@
 From f6fa4c9bfe97627298639a6fa2edc11463a3d4cd Mon Sep 17 00:00:00 2001
 From: KENZ <KENZ.gelsoft@gmail.com>
 Date: Thu, 24 Dec 2026 05:52:33 +0900
-Subject: [PATCH] Port swift-foundation for Haiku
+Subject: [PATCH 1/2] Port swift-foundation for Haiku
 
 ---
  .../Data/Data+Reading.swift                   |  2 +-
@@ -279,6 +279,45 @@ index 37d0ca20..2ca95bb1 100644
  #if TARGET_OS_WASI
  // Define clock id getter shims so that we can use them in Swift
  // even if clock id macros can't be imported through ClangImporter.
+-- 
+2.56.1
+
+
+From a585c93a1f352a981b4ddfa621b1da39212e3edb Mon Sep 17 00:00:00 2001
+From: KENZ <KENZ.gelsoft@gmail.com>
+Date: Sun, 27 Dec 2026 11:12:26 +0900
+Subject: [PATCH 2/2] Don't re-checkout swift-syntax on Haiku
+
+---
+ Sources/FoundationMacros/CMakeLists.txt | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/Sources/FoundationMacros/CMakeLists.txt b/Sources/FoundationMacros/CMakeLists.txt
+index 45070110..4142cb86 100644
+--- a/Sources/FoundationMacros/CMakeLists.txt
++++ b/Sources/FoundationMacros/CMakeLists.txt
+@@ -40,10 +40,17 @@ if(NOT SwiftSyntax_FOUND)
+   message(STATUS "SwiftSyntax_DIR not provided, checking out local copy of swift-syntax")
+     include(FetchContent)
+ 
+-    # If building at desk, check out and link against the SwiftSyntax repo's targets
+-    FetchContent_Declare(SwiftSyntax
+-        GIT_REPOSITORY https://github.com/swiftlang/swift-syntax.git
+-        GIT_TAG release/6.2)
++    if(CMAKE_SYSTEM_NAME STREQUAL "Haiku")
++        set(SwiftSyntax_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../swift-syntax")
++        message(STATUS "using swift-syntax checkout at ${SwiftSyntax_DIR}")
++        FetchContent_Declare(SwiftSyntax
++            SOURCE_DIR "${SwiftSyntax_DIR}")
++    else()
++        # If building at desk, check out and link against the SwiftSyntax repo's targets
++        FetchContent_Declare(SwiftSyntax
++            GIT_REPOSITORY https://github.com/swiftlang/swift-syntax.git
++            GIT_TAG release/6.2)
++    endif()
+     FetchContent_MakeAvailable(SwiftSyntax)
+ else()
+   message(STATUS "SwiftSyntax_DIR provided, using swift-syntax from ${SwiftSyntax_DIR}")
 -- 
 2.56.1
 
